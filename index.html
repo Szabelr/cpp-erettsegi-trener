@@ -224,6 +224,9 @@ pre.origblock.translated{background:var(--active);border-left-color:#2e6cb5}
   .bac-filters{display:flex;gap:8px;align-items:center}
   .library-toolbar.bac-mode .library-filters{grid-column:3;grid-row:1}
   .library-toolbar.bac-mode .bac-filters{grid-column:1/-1;grid-row:2}
+  .library-toolbar.bac-only{grid-template-columns:minmax(220px,1fr) auto}
+  .library-toolbar.bac-only .library-filters{grid-column:2;grid-row:1}
+  .library-toolbar.bac-only .bac-filters{grid-column:1/-1;grid-row:2}
   .library-select{height:34px;min-width:140px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);padding:0 30px 0 9px;font:inherit;font-size:12.5px}
   .function-note{margin:0 0 12px;color:var(--muted);font-size:13px}
   .statement-copy{font-size:14.5px;line-height:1.7;color:var(--ink)}
@@ -417,6 +420,8 @@ body.drawer-open .exercise-drawer{transform:translateX(0)}
   .library-tabs,.library-filters{overflow-x:auto}
   .library-toolbar.bac-mode .bac-filters{order:3;flex-wrap:wrap}
   .library-toolbar.bac-mode .library-filters{order:4}
+  .library-toolbar.bac-only .bac-filters{order:3}
+  .library-toolbar.bac-only .library-filters{order:4}
   .bac-filters .library-select{flex:1;min-width:150px}
   .exercise-drawer{width:auto;max-width:none;left:0;right:0}
   .problem-title{font-size:20px}
@@ -717,7 +722,8 @@ const LAYOUT_KEY = "cpptrainer_layout_v2";
 const LAST_ITEM_KEY = "cpptrainer_last_item_v1";
 const HOME_TAB_KEY = "cpptrainer_home_tab_v1";
 const HOME_FILTER_KEY = "cpptrainer_home_filter_v1";
-let homeTab = ["lessons","practice","bac"].includes(localStorage.getItem(HOME_TAB_KEY)) ? localStorage.getItem(HOME_TAB_KEY) : "lessons";
+let homeTab = "bac";
+localStorage.setItem(HOME_TAB_KEY, homeTab);
 let homeFilter = ["all","progress","done"].includes(localStorage.getItem(HOME_FILTER_KEY)) ? localStorage.getItem(HOME_FILTER_KEY) : "all";
 const librarySearch = {home:"", drawer:""};
 const bacFilter = {year:"all",type:"all"};
@@ -1899,18 +1905,14 @@ function renderPractice(e){
 }
 
 function renderNav(){
-  const total = LESSONS.length + PRACTICE.length + BAC_EXAMS.length, d = DONE.size;
+  const total = BAC_EXAMS.length, d = allExerciseRefs().filter(ref=>DONE.has(ref.id)).length;
   document.getElementById("progtxt").textContent = d + " / " + total;
   document.getElementById("progfill").style.width = (100*d/Math.max(1,total)) + "%";
   if(document.body.classList.contains("drawer-open")) renderDrawer();
 }
 
 function allExerciseRefs(){
-  return [
-    ...LESSONS.map(item => ({kind:"lesson", id:item.id, item})),
-    ...PRACTICE.map(item => ({kind:"practice", id:item.id, item})),
-    ...BAC_EXAMS.map(item => ({kind:"practice", id:item.id, item}))
-  ];
+  return BAC_EXAMS.map(item => ({kind:"practice", id:item.id, item}));
 }
 function getExerciseRef(kind,id){
   return allExerciseRefs().find(ref => ref.kind === kind && ref.id === id) || null;
@@ -1962,30 +1964,32 @@ function exerciseSearchText(ref){
   return [item.id,item.title,item.module,item.yr,item.src,item.type,TYPE_LABEL[item.type]].filter(Boolean).join(" ").toLocaleLowerCase("hu");
 }
 function exerciseGroup(ref){
-  return ref.kind === "lesson" ? ref.item.module : ref.item.yr + " · " + (TYPE_LABEL[ref.item.type] || "Egyéb");
+  return ref.item.yr + " · " + ref.item.session;
 }
 function exerciseSub(ref){
-  if(ref.kind === "lesson") return ref.item.module;
-  return [ref.item.yr, TYPE_LABEL[ref.item.type]].filter(Boolean).join(" · ");
+  return ref.item.subj || "III. tétel";
 }
 function exerciseRow(ref){
   const item = ref.item, done = DONE.has(ref.id);
   const active = currentRef();
   return `<button class="exercise-row ${done?"done":""} ${active&&active.kind===ref.kind&&active.id===ref.id?"current":""}" type="button" data-kind="${ref.kind}" data-id="${esc(ref.id)}">
     <span class="exercise-check">${done?"✓":""}</span>
-    <span class="exercise-name">${ref.kind === "lesson" ? esc(item.id) + " · " : ""}${esc(item.title)}<span class="exercise-sub">${esc(exerciseSub(ref))}</span></span>
-    <span class="exercise-points">${item.pts ? item.pts + " pont" : ""}</span>
+    <span class="exercise-name">${esc(item.title)}<span class="exercise-sub">${esc(exerciseSub(ref))}</span></span>
+    <span class="exercise-points">${esc(TYPE_LABEL[item.type] || "Egyéb")}</span>
   </button>`;
 }
 function libraryResultsMarkup(context){
-  const source = homeTab === "lessons" ? allExerciseRefs().filter(r=>r.kind==="lesson") : allExerciseRefs().filter(r=>r.kind==="practice" && (homeTab === "bac" ? r.item.collection === "bacnew" : r.item.collection !== "bacnew")).sort((a,b) => {
-    const year = String(a.item.yr).localeCompare(String(b.item.yr));
+  const sessionOrder=["Modell","Szimuláció","Speciális","Június","Júniusi tartalék","Augusztus"];
+  const source = allExerciseRefs().sort((a,b) => {
+    const year = String(b.item.yr).localeCompare(String(a.item.yr));
     if(year) return year;
-    return TYPE_ORDER.indexOf(a.item.type) - TYPE_ORDER.indexOf(b.item.type);
+    const session=sessionOrder.indexOf(a.item.session)-sessionOrder.indexOf(b.item.session);
+    if(session)return session;
+    return String(a.item.subj||"").localeCompare(String(b.item.subj||""),"hu",{numeric:true});
   });
   const refs = source
-    .filter(ref => homeTab !== "bac" || bacFilter.year === "all" || ref.item.yr === bacFilter.year)
-    .filter(ref => homeTab !== "bac" || bacFilter.type === "all" || ref.item.type === bacFilter.type)
+    .filter(ref => bacFilter.year === "all" || ref.item.yr === bacFilter.year)
+    .filter(ref => bacFilter.type === "all" || ref.item.type === bacFilter.type)
     .filter(ref => homeFilter === "all" || (homeFilter === "done" ? DONE.has(ref.id) : !DONE.has(ref.id)))
     .filter(ref => !librarySearch[context] || exerciseSearchText(ref).includes(librarySearch[context].toLocaleLowerCase("hu")));
   if(!refs.length) return `<div class="library-results"><div class="library-empty">Nincs a feltételeknek megfelelő feladat.</div></div>`;
@@ -1998,10 +2002,9 @@ function libraryResultsMarkup(context){
   return html + `</div>`;
 }
 function libraryControlsMarkup(context){
-  return `<div class="library-toolbar ${homeTab==="bac"?"bac-mode":""}" data-library-context="${context}">
-    <div class="library-tabs"><button class="library-tab ${homeTab==="lessons"?"active":""}" data-library-tab="lessons">Tananyag</button><button class="library-tab ${homeTab==="practice"?"active":""}" data-library-tab="practice">Vizsgafeladatok</button><button class="library-tab ${homeTab==="bac"?"active":""}" data-library-tab="bac">Érettségi 2022–2026</button></div>
+  return `<div class="library-toolbar bac-mode bac-only" data-library-context="${context}">
     <input class="library-search" type="search" value="${esc(librarySearch[context])}" placeholder="Keresés cím, év vagy kategória alapján" aria-label="Feladatok keresése">
-    ${homeTab==="bac"?`<div class="bac-filters"><select class="library-select" data-bac-filter="year" aria-label="Év"><option value="all">Minden év</option>${["2026","2025","2024","2023","2022"].map(y=>`<option value="${y}" ${bacFilter.year===y?"selected":""}>${y}</option>`).join("")}</select><select class="library-select" data-bac-filter="type" aria-label="Feladattípus"><option value="all">Minden típus</option><option value="function" ${bacFilter.type==="function"?"selected":""}>Függvény</option><option value="matrix" ${bacFilter.type==="matrix"?"selected":""}>Mátrix</option><option value="string" ${bacFilter.type==="string"?"selected":""}>Karakterlánc</option><option value="efficient" ${bacFilter.type==="efficient"?"selected":""}>Hatékony algoritmus</option></select></div>`:""}
+    <div class="bac-filters"><select class="library-select" data-bac-filter="year" aria-label="Év"><option value="all">Minden év</option>${["2026","2025","2024","2023","2022"].map(y=>`<option value="${y}" ${bacFilter.year===y?"selected":""}>${y}</option>`).join("")}</select><select class="library-select" data-bac-filter="type" aria-label="Feladattípus"><option value="all">Minden típus</option><option value="function" ${bacFilter.type==="function"?"selected":""}>Függvény</option><option value="matrix" ${bacFilter.type==="matrix"?"selected":""}>Mátrix</option><option value="string" ${bacFilter.type==="string"?"selected":""}>Karakterlánc</option><option value="efficient" ${bacFilter.type==="efficient"?"selected":""}>Hatékony algoritmus</option></select></div>
     <div class="library-filters"><button class="library-filter ${homeFilter==="all"?"active":""}" data-library-filter="all">Összes</button><button class="library-filter ${homeFilter==="progress"?"active":""}" data-library-filter="progress">Folyamatban</button><button class="library-filter ${homeFilter==="done"?"active":""}" data-library-filter="done">Kész</button></div>
   </div>`;
 }
@@ -2031,9 +2034,9 @@ function refreshLibraryContext(context,keepFocus){
 function renderLibrary(keepFocus){
   stopRunningCode(); editor = null; closeDrawer(); document.body.classList.add("home-view"); setTopCurrent("Feladatok");
   const root = document.getElementById("lesson"), last = getLastRef() || inferResumeRef();
-  const total = LESSONS.length + PRACTICE.length + BAC_EXAMS.length, done = DONE.size, remaining = Math.max(0,total-done), percent = Math.round(100*done/Math.max(1,total));
+  const total = BAC_EXAMS.length, done = allExerciseRefs().filter(ref=>DONE.has(ref.id)).length, remaining = Math.max(0,total-done), percent = Math.round(100*done/Math.max(1,total));
   root.innerHTML = `<section class="library-view"><div class="library-shell">
-    <div class="library-heading"><div><h1>Feladatok</h1><p>Válassz tananyagot vagy gyakorolj vizsgafeladatokkal.</p></div></div>
+    <div class="library-heading"><div><h1>Érettségi feladatok</h1><p>A 2022–2026 közötti Matematika–Informatika feladatsorok III. tételei.</p></div></div>
     <div class="library-overview"><div class="overview-main"><strong>${done} / ${total} kész</strong><div class="overview-progress"><i style="width:${percent}%"></i></div></div><div class="overview-stat"><strong>${remaining}</strong> hátra</div><div class="overview-stat"><strong>${percent}%</strong> teljesítve</div></div>
     ${last ? `<button class="continue-row" type="button" data-continue-kind="${last.kind}" data-continue-id="${esc(last.id)}"><span class="continue-label">Folytatás</span><span class="continue-content"><strong>${esc(last.item.title)}</strong><span class="continue-sub">${esc(exerciseSub(last))}</span></span><span class="continue-arrow">›</span></button>` : ""}
     ${libraryControlsMarkup("home")}${libraryResultsMarkup("home")}
