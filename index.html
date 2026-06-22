@@ -2069,7 +2069,9 @@ function lessonTabs(items){
 }
 function problemHeader(item,meta){
   const visibleId = item.collection === "bacnew" ? "" : (item.id && !String(item.id).startsWith("y") ? esc(item.id) + " · " : "");
-  return `<div class="problem-header"><div class="problem-heading-main"><div class="problem-meta">${esc(meta || "")}${item.pts ? " · " + item.pts + " pont" : ""}</div><h1 class="problem-title">${visibleId}${esc(item.title)}</h1></div>${DONE.has(item.id)?'<span class="completion-state">Kész</span>':""}</div>`;
+  const metaHasPoints = /\b\d+\s*(?:pont|p)\b/i.test(meta || "");
+  const points = item.pts && !metaHasPoints ? " · " + item.pts + " pont" : "";
+  return `<div class="problem-header"><div class="problem-heading-main"><div class="problem-meta">${esc(meta || "")}${points}</div><h1 class="problem-title">${visibleId}${esc(item.title)}</h1></div>${DONE.has(item.id)?'<span class="completion-state">Kész</span>':""}</div>`;
 }
 function lessonFooterMarkup(){
   return "";
