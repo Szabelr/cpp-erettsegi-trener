@@ -1969,10 +1969,10 @@ function exerciseGroup(ref){
 function exerciseSub(ref){
   return ref.item.subj || "III. tétel";
 }
-function exerciseRow(ref){
+function exerciseRow(ref, showCurrent){
   const item = ref.item, done = DONE.has(ref.id);
   const active = currentRef();
-  return `<button class="exercise-row ${done?"done":""} ${active&&active.kind===ref.kind&&active.id===ref.id?"current":""}" type="button" data-kind="${ref.kind}" data-id="${esc(ref.id)}">
+  return `<button class="exercise-row ${done?"done":""} ${showCurrent&&active&&active.kind===ref.kind&&active.id===ref.id?"current":""}" type="button" data-kind="${ref.kind}" data-id="${esc(ref.id)}">
     <span class="exercise-check">${done?"✓":""}</span>
     <span class="exercise-name">${esc(item.title)}<span class="exercise-sub">${esc(exerciseSub(ref))}</span></span>
     <span class="exercise-points">${esc(TYPE_LABEL[item.type] || "Egyéb")}</span>
@@ -1997,7 +1997,7 @@ function libraryResultsMarkup(context){
   refs.forEach(ref => {
     const nextGroup = exerciseGroup(ref);
     if(nextGroup !== group){ html += `<div class="library-group-title">${esc(nextGroup)}</div>`; group = nextGroup; }
-    html += exerciseRow(ref);
+    html += exerciseRow(ref, context === "drawer");
   });
   return html + `</div>`;
 }
