@@ -458,6 +458,7 @@ body.drawer-open .exercise-drawer{transform:translateX(0)}
 <div class="toast" id="toast"></div>
 <script src="subject2-data.js"></script>
 <script src="subject2-fulltext.js"></script>
+<script src="subject3-fulltext.js"></script>
 <script>
 const LESSONS = [
 /* ===================== MODUL 1 – ALAPOK ===================== */
@@ -1163,6 +1164,14 @@ bac2022_simulare_s3_3:`Olvass be egy n ∈ [1, 10^9] természetes számot. Hatá
 Az eredményt írd a bac.txt fájlba. Az algoritmus legyen idő- és memóriatakarékos.`
 };
 BAC_EXAMS.forEach(x=>{if(BAC_CURATED_PROGRAM_TEXTS[x.id])x.tr=BAC_CURATED_PROGRAM_TEXTS[x.id];});
+const BAC_SUBJECT_III_FULLTEXT_MAP = window.BAC_SUBJECT_III_FULLTEXT || {};
+BAC_EXAMS.forEach(x=>{
+  const full = BAC_SUBJECT_III_FULLTEXT_MAP[x.id];
+  if(!full) return;
+  if(full.orig) x.orig = full.orig;
+  if(full.tr) x.tr = full.tr;
+  x.preserveStatement = true;
+});
 
 const BAC_FUNCTION_EXAMPLES={
   bac2026_04_s3_1:["n = 576798","pc = 3"],
@@ -1814,8 +1823,8 @@ function renderPractice(e){
   let h = "";
   const originalCard = e.collection === "bacnew" ? `<section class="exam-task">
     <div class="language-switch" role="group" aria-label="A feladat nyelve"><button class="active" type="button" data-lang="hu">Magyar</button><button type="button" data-lang="ro">Eredeti</button></div>
-    <div class="language-panel" data-language-panel="hu"><div class="source-meta">Magyar fordítás · ${esc(e.src)} · <a href="${esc(e.source)}" target="_blank" rel="noopener">Forrás PDF</a></div>${statementMarkup(e.tr,true,e.type,e.mode==="answer")}</div>
-    <div class="language-panel" data-language-panel="ro" hidden><div class="source-meta">Román eredeti · ${esc(e.src)} · <a href="${esc(e.source)}" target="_blank" rel="noopener">Forrás PDF</a></div>${statementMarkup(e.orig,false,e.type,e.mode==="answer")}</div>
+    <div class="language-panel" data-language-panel="hu"><div class="source-meta">Magyar fordítás · ${esc(e.src)} · <a href="${esc(e.source)}" target="_blank" rel="noopener">Forrás PDF</a></div>${statementMarkup(e.tr,true,e.type,e.mode==="answer"||e.preserveStatement)}</div>
+    <div class="language-panel" data-language-panel="ro" hidden><div class="source-meta">Román eredeti · ${esc(e.src)} · <a href="${esc(e.source)}" target="_blank" rel="noopener">Forrás PDF</a></div>${statementMarkup(e.orig,false,e.type,e.mode==="answer"||e.preserveStatement)}</div>
     ${examExampleMarkup(e)}
   </section>` : `<section class="exam-task"><h3>Eredeti feladat</h3><div class="source-meta">Forrás: ${e.src} · ${e.lang==="ro"?"román eredeti":"magyar eredeti"}</div><div class="exam-copy">${esc(e.orig)}</div>
     ${e.tr && e.tr.length ? `<div class="exam-translation"><h3>Magyar fordítás</h3><div class="exam-copy">${esc(e.tr)}</div></div>` : ""}</section>`;
